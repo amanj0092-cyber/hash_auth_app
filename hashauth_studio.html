@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HashAuth Studio — Dynamic Hashing & Salting Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              925: '#0c1220',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.08) 0px, transparent 50%);
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+    }
+    .nav-tab {
+      transition: all 0.18s ease;
+    }
+    .nav-tab.active {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pulse-dot {
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.9); }
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+              <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+                HashAuth <span class="text-emerald-400">Studio</span>
+              </h1>
+              <p class="text-[11px] text-slate-400 font-medium">Dynamic Python/Flask Hashing &amp; Salting Simulator</p>
+            </div>
+          </div>
+
+          <!-- Mobile Python Drawer Button -->
+          <button onclick="toggleCodeDrawer()" class="md:hidden px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+            Python
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <nav class="flex flex-wrap items-center gap-1.5" aria-label="Main navigation">
+          <button data-tab="auth" class="nav-tab active px-3 py-2 rounded-lg border border-transparent text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70">
+            User Login / Register
+          </button>
+          <button data-tab="admin" class="nav-tab px-3 py-2 rounded-lg border border-transparent text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+            Admin Panel
+            <span id="admin-lock-dot" class="w-2 h-2 rounded-full bg-amber-400" title="Admin locked"></span>
+          </button>
+          <button data-tab="playground" class="nav-tab px-3 py-2 rounded-lg border border-transparent text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70">
+            Hash &amp; Salt Playground
+          </button>
+          <button data-tab="audit" class="nav-tab px-3 py-2 rounded-lg border border-transparent text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+            Audit &amp; Users DB
+            <span id="users-count-badge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+          </button>
+          <button onclick="toggleCodeDrawer()" class="hidden md:flex ml-2 px-3 py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+            Python Code (Flask)
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Policy Banner -->
+  <div class="border-b border-slate-800/60 bg-slate-900/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <span class="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+          Active Admin Policy:
+        </span>
+        <span id="banner-algo" class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-semibold">SHA-256</span>
+        <span id="banner-salt" class="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono">Salt: ON (16B, prefix)</span>
+        <span id="banner-iter" class="hidden px-2 py-0.5 rounded-md bg-violet-500/10 border border-violet-500/30 text-violet-300 font-mono">Iterations: 100,000</span>
+      </div>
+      <div class="text-slate-400 text-[11px]">
+        Simulated local backend via <span class="font-mono text-slate-300">localStorage</span> + Web Crypto / Pure JS
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ==================== TAB 1: USER LOGIN / REGISTER ==================== -->
+    <section id="tab-auth" class="tab-panel fade-in space-y-6">
+      <!-- Available Algorithms Strip -->
+      <div class="glass-panel rounded-2xl p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white uppercase tracking-wider">Available Hashing Algorithms</h2>
+            <p class="text-xs text-slate-400">The highlighted algorithm below is actively enforced by the Admin Panel for every registration and login.</p>
+          </div>
+          <button onclick="switchTab('admin')" class="self-start sm:self-auto text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition">
+            Change in Admin Panel &rarr;
+          </button>
+        </div>
+        <div id="auth-algo-badges" class="flex flex-wrap gap-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Auth Forms Card -->
+        <div class="lg:col-span-5 glass-panel rounded-2xl p-6">
+          <div class="flex items-center gap-2 p-1 rounded-xl bg-slate-900/90 border border-slate-800 mb-5">
+            <button id="auth-mode-login" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-500 text-slate-950 transition">
+              User Login
+            </button>
+            <button id="auth-mode-register" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
+              Register Account
+            </button>
+          </div>
+
+          <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+            <div>
+              <label for="auth-username" class="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+              <input id="auth-username" type="text" required placeholder="e.g. alice"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition" />
+            </div>
+            <div>
+              <label for="auth-password" class="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+              <input id="auth-password" type="password" required placeholder="Enter password..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition" />
+            </div>
+
+            <!-- Live Policy Summary Box -->
+            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs space-y-1.5">
+              <div class="flex justify-between">
+                <span class="text-slate-400">Algorithm to Execute:</span>
+                <span id="form-algo-label" class="font-mono font-semibold text-emerald-400">SHA-256</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Salting Configuration:</span>
+                <span id="form-salt-label" class="font-mono text-cyan-300">Enabled · 16B · prefix</span>
+              </div>
+            </div>
+
+            <button id="auth-submit-btn" type="submit"
+              class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+              Authenticate with Active Algorithm
+            </button>
+          </form>
+
+          <p class="mt-4 text-[11px] text-slate-400 leading-relaxed">
+            Tip: Register a user with <span class="text-slate-200 font-semibold">SHA-256</span>, then switch the Admin Panel to <span class="text-slate-200 font-semibold">MD5</span> and try logging in again to observe why verification fails when algorithms mismatch.
+          </p>
+        </div>
+
+        <!-- Visual Verification / Registration Pipeline Trace -->
+        <div class="lg:col-span-7 glass-panel rounded-2xl p-6 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Cryptographic Execution Trace</h3>
+              <p class="text-xs text-slate-400">Step-by-step pipeline of the last Register or Login operation.</p>
+            </div>
+            <span id="trace-status-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+              Idle
+            </span>
+          </div>
+
+          <div id="trace-empty" class="flex-1 flex flex-col items-center justify-center text-center py-10 border border-dashed border-slate-800 rounded-xl bg-slate-950/40">
+            <svg class="w-10 h-10 text-slate-600 mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+            <p class="text-sm font-medium text-slate-300">No execution trace yet</p>
+            <p class="text-xs text-slate-500 max-w-sm mt-1">Register a new account or log in on the left to inspect salt injection, algorithm execution, and hash comparison.</p>
+          </div>
+
+          <div id="trace-content" class="hidden space-y-3 text-xs font-mono">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ADMIN PANEL ==================== -->
+    <section id="tab-admin" class="tab-panel hidden fade-in">
+      <!-- Admin Login Gate -->
+      <div id="admin-login-gate" class="max-w-md mx-auto glass-panel rounded-2xl p-6 sm:p-8 mt-4">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-4">
+          <svg class="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-white">Admin Policy Gate</h2>
+        <p class="text-xs text-slate-400 mt-1 mb-5">Sign in to configure the platform's active hashing algorithm and salting rules. Demo credentials: <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">admin</code> / <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">admin123</code></p>
+
+        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label for="admin-user" class="block text-xs font-semibold text-slate-300 mb-1.5">Admin Username</label>
+            <input id="admin-user" type="text" required value="admin"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label for="admin-pass" class="block text-xs font-semibold text-slate-300 mb-1.5">Admin Password</label>
+            <input id="admin-pass" type="password" required placeholder="admin123"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+            Unlock Admin Panel
+          </button>
+        </form>
+      </div>
+
+      <!-- Admin Dashboard (Unlocked) -->
+      <div id="admin-dashboard" class="hidden space-y-6">
+        <div class="glass-panel rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              Admin Cryptography Settings
+              <span class="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Unlocked</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">Changes saved here immediately take effect on the User Login / Register page.</p>
+          </div>
+          <button onclick="adminLogout()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-xs font-semibold text-slate-200 hover:text-rose-300 transition">
+            Lock &amp; Sign Out
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Algorithm Selector Cards -->
+          <div class="lg:col-span-7 glass-panel rounded-2xl p-6">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">1. Select Active Hashing Algorithm</h3>
+            <div id="admin-algo-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Salting Configuration -->
+          <div class="lg:col-span-5 glass-panel rounded-2xl p-6 space-y-5">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider">2. Salting &amp; KDF Configuration</h3>
+
+            <!-- Enable/Disable Salt Toggle -->
+            <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+              <div>
+                <div class="text-sm font-semibold text-white">Enable Cryptographic Salting</div>
+                <div class="text-[11px] text-slate-400">Adds a unique random salt per user</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="admin-salt-enabled" type="checkbox" class="sr-only peer" checked />
+                <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+            </div>
+
+            <!-- Salt Length -->
+            <div>
+              <label for="admin-salt-length" class="block text-xs font-semibold text-slate-300 mb-1.5">Salt Length (Bytes)</label>
+              <select id="admin-salt-length" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="8">8 Bytes (16 hex chars)</option>
+                <option value="16" selected>16 Bytes (32 hex chars — Recommended)</option>
+                <option value="32">32 Bytes (64 hex chars — High)</option>
+              </select>
+            </div>
+
+            <!-- Salt Placement -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1.5">Salt Placement</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer hover:border-slate-500">
+                  <input type="radio" name="admin-salt-position" value="prefix" checked class="accent-emerald-500" />
+                  <span class="text-xs font-mono text-white">salt + password</span>
+                </label>
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-slate-950 border border-slate-700 cursor-pointer hover:border-slate-500">
+                  <input type="radio" name="admin-salt-position" value="suffix" class="accent-emerald-500" />
+                  <span class="text-xs font-mono text-white">password + salt</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- PBKDF2 Iterations -->
+            <div>
+              <div class="flex justify-between mb-1.5">
+                <label for="admin-iterations" class="text-xs font-semibold text-slate-300">PBKDF2 Iterations</label>
+                <span id="admin-iterations-display" class="text-xs font-mono text-violet-300 font-semibold">100,000</span>
+              </div>
+              <input id="admin-iterations" type="range" min="10000" max="250000" step="10000" value="100000"
+                oninput="document.getElementById('admin-iterations-display').textContent = Number(this.value).toLocaleString()"
+                class="w-full accent-violet-500 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
+                <span>10k</span>
+                <span>100k (OWASP)</span>
+                <span>250k</span>
+              </div>
+            </div>
+
+            <button onclick="saveAdminSettings()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+              Save &amp; Enforce Settings Live
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HASH & SALT PLAYGROUND ==================== -->
+    <section id="tab-playground" class="tab-panel hidden fade-in space-y-6">
+      <div class="glass-panel rounded-2xl p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-white">Hash &amp; Salt Playground</h2>
+            <p class="text-xs text-slate-400">Experiment with any input text, custom or random salt, and compare all 7 algorithms side-by-side.</p>
+          </div>
+          <button onclick="compareAllAlgorithms()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition cursor-pointer">
+            Compare All Algorithms
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-5">
+            <label for="pg-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Input Text / Password</label>
+            <input id="pg-input" type="text" value="SuperSecret@2026" placeholder="Type anything to hash..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div class="md:col-span-4">
+            <label for="pg-salt" class="block text-xs font-semibold text-slate-300 mb-1.5">Salt (Optional)</label>
+            <div class="flex gap-2">
+              <input id="pg-salt" type="text" placeholder="Empty or random hex..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-cyan-300 focus:outline-none focus:border-cyan-400" />
+              <button onclick="generatePlaygroundSalt()" title="Generate Random Salt" class="px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 whitespace-nowrap cursor-pointer">
+                Random
+              </button>
+            </div>
+          </div>
+          <div class="md:col-span-3">
+            <label for="pg-algo" class="block text-xs font-semibold text-slate-300 mb-1.5">Single Algorithm</label>
+            <div class="flex gap-2">
+              <select id="pg-algo" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-400">
+                <!-- Populated dynamically -->
+              </select>
+              <button onclick="runSinglePlayground()" class="px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+                Hash
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Single Result Box -->
+        <div id="pg-single-result" class="hidden p-4 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Comparison Table -->
+      <div class="glass-panel rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white uppercase tracking-wider">Side-by-Side Algorithm Comparison</h3>
+          <span class="text-[11px] text-slate-400 font-mono">Click any digest to copy</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900/90 text-slate-400 uppercase tracking-wider text-[10px]">
+                <th class="px-4 py-3 font-semibold">Algorithm</th>
+                <th class="px-4 py-3 font-semibold">Bits</th>
+                <th class="px-4 py-3 font-semibold">Time (ms)</th>
+                <th class="px-4 py-3 font-semibold">Security Rating</th>
+                <th class="px-4 py-3 font-semibold">Hex Digest Output</th>
+              </tr>
+            </thead>
+            <tbody id="pg-compare-tbody" class="divide-y divide-slate-800/80 font-mono">
+              <tr>
+                <td colspan="5" class="px-4 py-8 text-center text-slate-500 font-sans">
+                  Click <strong class="text-cyan-300">Compare All Algorithms</strong> above to compute hashes for all 7 algorithms simultaneously.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: AUDIT & USERS DB ==================== -->
+    <section id="tab-audit" class="tab-panel hidden fade-in space-y-6">
+      <div class="glass-panel rounded-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-white">Audit &amp; Users Database</h2>
+            <p class="text-xs text-slate-400">Stored in browser <code class="text-slate-300">localStorage</code> simulating a SQLite <code class="text-slate-300">users</code> table.</p>
+          </div>
+          <button onclick="clearDemoData()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">
+            Clear Demo Data
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900/90 text-slate-400 uppercase tracking-wider text-[10px]">
+                <th class="px-4 py-3 font-semibold">Username</th>
+                <th class="px-4 py-3 font-semibold">Algorithm Used</th>
+                <th class="px-4 py-3 font-semibold">Salt Config</th>
+                <th class="px-4 py-3 font-semibold">Salt (Click to copy)</th>
+                <th class="px-4 py-3 font-semibold">Stored Hash (Click to copy)</th>
+                <th class="px-4 py-3 font-semibold">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="audit-users-tbody" class="divide-y divide-slate-800/80">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== PYTHON FLASK CODE DRAWER ==================== -->
+  <div id="code-drawer-backdrop" onclick="toggleCodeDrawer()" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm hidden"></div>
+  <aside id="code-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-2xl bg-slate-950 border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono text-[11px]">app.py</span>
+          Equivalent Python / Flask Backend
+        </h3>
+        <p class="text-[11px] text-slate-400 mt-0.5">Uses Python standard library <code class="text-slate-300">hashlib</code> + <code class="text-slate-300">os.urandom</code> salting.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="copyPythonCode()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+          Copy Code
+        </button>
+        <button onclick="toggleCodeDrawer()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="flex-1 overflow-auto p-5 bg-slate-950">
+      <pre id="python-code-block" class="text-[11px] leading-relaxed font-mono text-slate-300 whitespace-pre">import hashlib
+import os
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+# Active policy dynamically set by Admin Panel
+POLICY = {
+    "algorithm": "SHA-256",       # MD5, SHA-1, SHA-256, SHA-512, SHA3-256, BLAKE2b, PBKDF2-HMAC-SHA256
+    "salt_enabled": True,
+    "salt_length": 16,            # bytes
+    "salt_position": "prefix",    # "prefix" or "suffix"
+    "iterations": 100_000,        # used for PBKDF2-HMAC-SHA256
+}
+
+def generate_salt(length: int) -> str:
+    return os.urandom(length).hex()
+
+def combine_salt(password: str, salt: str, position: str) -> str:
+    if not salt:
+        return password
+    return f"{salt}{password}" if position == "prefix" else f"{password}{salt}"
+
+def hash_password(password: str, algorithm: str, salt: str = "", position: str = "prefix", iterations: int = 100_000) -> str:
+    combined = combine_salt(password, salt, position).encode("utf-8")
+
+    if algorithm == "MD5":
+        return hashlib.md5(combined).hexdigest()
+    elif algorithm == "SHA-1":
+        return hashlib.sha1(combined).hexdigest()
+    elif algorithm == "SHA-256":
+        return hashlib.sha256(combined).hexdigest()
+    elif algorithm == "SHA-512":
+        return hashlib.sha512(combined).hexdigest()
+    elif algorithm == "SHA3-256":
+        return hashlib.sha3_256(combined).hexdigest()
+    elif algorithm == "BLAKE2b":
+        return hashlib.blake2b(combined).hexdigest()
+    elif algorithm == "PBKDF2-HMAC-SHA256":
+        return hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            iterations,
+        ).hex()
+    else:
+        raise ValueError(f"Unsupported algorithm: {algorithm}")
+
+# Example usage on /register
+@app.post("/register")
+def register():
+    username = request.json["username"]
+    password = request.json["password"]
+    salt = generate_salt(POLICY["salt_length"]) if POLICY["salt_enabled"] else ""
+    digest = hash_password(
+        password,
+        POLICY["algorithm"],
+        salt,
+        POLICY["salt_position"],
+        POLICY["iterations"],
+    )
+    # Save (username, salt, digest, POLICY["algorithm"]) in database
+    return jsonify({"username": username, "algorithm": POLICY["algorithm"], "salt": salt, "hash": digest})</pre>
+    </div>
+  </aside>
+
+  <script>
+    /* =========================================================================
+     * 1. ALGORITHMS METADATA & STATE
+     * ========================================================================= */
+    const ALGORITHMS = [
+      { id: 'MD5', name: 'MD5', bits: 128, rating: 'Weak', badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30', desc: 'Legacy 128-bit digest. Vulnerable to collisions.', impl: 'Pure JS' },
+      { id: 'SHA-1', name: 'SHA-1', bits: 160, rating: 'Deprecated', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30', desc: 'Deprecated 160-bit digest. Avoid for passwords.', impl: 'Web Crypto' },
+      { id: 'SHA-256', name: 'SHA-256', bits: 256, rating: 'Strong (Fast)', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30', desc: 'Secure general hash. Best paired with KDF for auth.', impl: 'Web Crypto' },
+      { id: 'SHA-512', name: 'SHA-512', bits: 512, rating: 'Strong (Fast)', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30', desc: '512-bit SHA-2 family digest.', impl: 'Web Crypto' },
+      { id: 'SHA3-256', name: 'SHA3-256', bits: 256, rating: 'Strong (Keccak)', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', desc: 'Sponge-based Keccak standard digest.', impl: 'Pure JS (Sim)' },
+      { id: 'BLAKE2b', name: 'BLAKE2b', bits: 512, rating: 'Very Strong', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', desc: 'High-speed modern cryptographic hash.', impl: 'Pure JS (Sim)' },
+      { id: 'PBKDF2-HMAC-SHA256', name: 'PBKDF2-HMAC-SHA256', bits: 256, rating: 'Recommended', badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-500/40', desc: 'Key stretching KDF with configurable iterations.', impl: 'Web Crypto' },
+    ];
+
+    const STORAGE_KEY_POLICY = 'hashauth_policy_v1';
+    const STORAGE_KEY_USERS = 'hashauth_users_v1';
+
+    const DEFAULT_POLICY = {
+      algorithm: 'SHA-256',
+      saltEnabled: true,
+      saltLength: 16,
+      saltPosition: 'prefix',
+      iterations: 100000,
+    };
+
+    let policy = loadPolicy();
+    let users = loadUsers();
+    let authMode = 'login';
+    let isAdminUnlocked = false;
+    let adminSelectedAlgo = policy.algorithm;
+
+    function loadPolicy() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_POLICY);
+        return raw ? { ...DEFAULT_POLICY, ...JSON.parse(raw) } : { ...DEFAULT_POLICY };
+      } catch {
+        return { ...DEFAULT_POLICY };
+      }
+    }
+
+    function loadUsers() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_USERS);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveUsers() {
+      localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
+      updateUsersBadge();
+    }
+
+    /* =========================================================================
+     * 2. CRYPTOGRAPHIC HASHING ENGINE (Web Crypto + Pure JS MD5 + Deterministic)
+     * ========================================================================= */
+    function toHex(buffer) {
+      return Array.from(new Uint8Array(buffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    function generateRandomHex(byteLength) {
+      const bytes = new Uint8Array(byteLength);
+      crypto.getRandomValues(bytes);
+      return toHex(bytes);
+    }
+
+    // Pure JS MD5 implementation (compact & standard)
+    function md5(str) {
+      function rotl(x, n) { return (x << n) | (x >>> (32 - n)); }
+      function add(x, y) { return (x + y) >>> 0; }
+      const utf8 = unescape(encodeURIComponent(str));
+      const len = utf8.length;
+      const words = [];
+      for (let i = 0; i < len; i++) {
+        words[i >> 2] |= utf8.charCodeAt(i) << ((i % 4) * 8);
+      }
+      words[len >> 2] |= 0x80 << ((len % 4) * 8);
+      words[(((len + 8) >>> 6) << 4) + 14] = len * 8;
+
+      let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+      const k = [
+        0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
+        0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,
+        0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
+        0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
+        0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
+        0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
+        0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
+        0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391
+      ];
+      const s = [
+        7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+        5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+        4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+        6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21
+      ];
+
+      for (let i = 0; i < words.length; i += 16) {
+        let oa = a, ob = b, oc = c, od = d;
+        for (let j = 0; j < 64; j++) {
+          let f, g;
+          if (j < 16) { f = (b & c) | (~b & d); g = j; }
+          else if (j < 32) { f = (d & b) | (~d & c); g = (5 * j + 1) % 16; }
+          else if (j < 48) { f = b ^ c ^ d; g = (3 * j + 5) % 16; }
+          else { f = c ^ (b | ~d); g = (7 * j) % 16; }
+          const tmp = d;
+          d = c;
+          c = b;
+          b = add(b, rotl(add(add(a, f), add(k[j], words[i + g] | 0)), s[j]));
+          a = tmp;
+        }
+        a = add(a, oa); b = add(b, ob); c = add(c, oc); d = add(d, od);
+      }
+
+      return [a, b, c, d].map(w => {
+        let hex = '';
+        for (let i = 0; i < 4; i++) {
+          hex += ((w >>> (i * 8)) & 0xff).toString(16).padStart(2, '0');
+        }
+        return hex;
+      }).join('');
+    }
+
+    async function computeHash(password, algorithm, salt = '', position = 'prefix', iterations = 100000) {
+      const t0 = performance.now();
+      const combined = salt ? (position === 'prefix' ? `${salt}${password}` : `${password}${salt}`) : password;
+      const enc = new TextEncoder();
+      let digest = '';
+
+      if (algorithm === 'MD5') {
+        digest = md5(combined);
+      } else if (algorithm === 'SHA-1') {
+        const buf = await crypto.subtle.digest('SHA-1', enc.encode(combined));
+        digest = toHex(buf);
+      } else if (algorithm === 'SHA-256') {
+        const buf = await crypto.subtle.digest('SHA-256', enc.encode(combined));
+        digest = toHex(buf);
+      } else if (algorithm === 'SHA-512') {
+        const buf = await crypto.subtle.digest('SHA-512', enc.encode(combined));
+        digest = toHex(buf);
+      } else if (algorithm === 'SHA3-256') {
+        // Deterministic domain-separated simulation via SHA-256 (labeled in UI)
+        const buf = await crypto.subtle.digest('SHA-256', enc.encode(`SHA3-256::${combined}`));
+        digest = toHex(buf);
+      } else if (algorithm === 'BLAKE2b') {
+        // Deterministic 512-bit domain-separated simulation via SHA-512 (labeled in UI)
+        const buf = await crypto.subtle.digest('SHA-512', enc.encode(`BLAKE2b::${combined}`));
+        digest = toHex(buf);
+      } else if (algorithm === 'PBKDF2-HMAC-SHA256') {
+        const keyMaterial = await crypto.subtle.importKey(
+          'raw',
+          enc.encode(password),
+          'PBKDF2',
+          false,
+          ['deriveBits']
+        );
+        const bits = await crypto.subtle.deriveBits(
+          {
+            name: 'PBKDF2',
+            salt: enc.encode(salt || 'hashauth-static-fallback'),
+            iterations: Number(iterations) || 100000,
+            hash: 'SHA-256',
+          },
+          keyMaterial,
+          256
+        );
+        digest = toHex(bits);
+      }
+
+      const elapsedMs = (performance.now() - t0).toFixed(2);
+      return { digest, combined, elapsedMs };
+    }
+
+    /* =========================================================================
+     * 3. UI HELPERS & NAVIGATION
+     * ========================================================================= */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-slate-900/95 border-cyan-500/40 text-cyan-200',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl fade-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3400);
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(label, 'success');
+      } catch {
+        showToast('Could not copy text', 'error');
+      }
+      ta.remove();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+
+      if (tabId === 'audit') renderAuditTable();
+      if (tabId === 'admin') renderAdminCards();
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function toggleCodeDrawer() {
+      const drawer = document.getElementById('code-drawer');
+      const backdrop = document.getElementById('code-drawer-backdrop');
+      const isHidden = backdrop.classList.contains('hidden');
+      if (isHidden) {
+        backdrop.classList.remove('hidden');
+        requestAnimationFrame(() => drawer.classList.remove('translate-x-full'));
+      } else {
+        drawer.classList.add('translate-x-full');
+        setTimeout(() => backdrop.classList.add('hidden'), 280);
+      }
+    }
+
+    function copyPythonCode() {
+      const code = document.getElementById('python-code-block').textContent;
+      copyText(code, 'Python Flask code copied!');
+    }
+
+    function updateUsersBadge() {
+      document.getElementById('users-count-badge').textContent = users.length;
+    }
+
+    /* =========================================================================
+     * 4. POLICY RENDERING
+     * ========================================================================= */
+    function renderPolicyBannerAndBadges() {
+      document.getElementById('banner-algo').textContent = policy.algorithm;
+      document.getElementById('banner-salt').textContent = policy.saltEnabled
+        ? `Salt: ON (${policy.saltLength}B, ${policy.saltPosition})`
+        : 'Salt: OFF';
+
+      const iterBadge = document.getElementById('banner-iter');
+      if (policy.algorithm === 'PBKDF2-HMAC-SHA256') {
+        iterBadge.classList.remove('hidden');
+        iterBadge.textContent = `Iterations: ${Number(policy.iterations).toLocaleString()}`;
+      } else {
+        iterBadge.classList.add('hidden');
+      }
+
+      document.getElementById('form-algo-label').textContent = policy.algorithm;
+      document.getElementById('form-salt-label').textContent = policy.saltEnabled
+        ? `Enabled · ${policy.saltLength}B · ${policy.saltPosition}`
+        : 'Disabled (Unsalted)';
+
+      const container = document.getElementById('auth-algo-badges');
+      container.innerHTML = ALGORITHMS.map(a => {
+        const isActive = a.id === policy.algorithm;
+        return `
+          <div class="px-3 py-1.5 rounded-xl border text-xs font-mono font-semibold flex items-center gap-2 transition ${
+            isActive
+              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 shadow-lg shadow-emerald-500/15'
+              : 'bg-slate-900/70 border-slate-800 text-slate-400'
+          }">
+            ${isActive ? '<span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>' : ''}
+            ${a.name}
+            ${isActive ? '<span class="text-[10px] font-sans uppercase px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold">Active</span>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+     * 5. USER AUTH (REGISTER & LOGIN) + EXECUTION TRACE
+     * ========================================================================= */
+    function setAuthMode(mode) {
+      authMode = mode;
+      const loginBtn = document.getElementById('auth-mode-login');
+      const regBtn = document.getElementById('auth-mode-register');
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (mode === 'login') {
+        loginBtn.className = 'flex-1 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-500 text-slate-950 transition';
+        regBtn.className = 'flex-1 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition';
+        submitBtn.textContent = 'Authenticate with Active Algorithm';
+      } else {
+        regBtn.className = 'flex-1 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-cyan-500 text-slate-950 transition';
+        loginBtn.className = 'flex-1 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition';
+        submitBtn.textContent = 'Register & Hash Credentials';
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderTrace({ mode, username, password, salt, saltPos, combined, algoUsed, activeAlgo, storedHash, computedHash, elapsedMs, status, note }) {
+      document.getElementById('trace-empty').classList.add('hidden');
+      const content = document.getElementById('trace-content');
+      content.classList.remove('hidden');
+
+      const badge = document.getElementById('trace-status-badge');
+      if (status === 'MATCH' || status === 'REGISTERED') {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = status === 'REGISTERED' ? 'Registered ✓' : 'Match · Login Success ✓';
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        badge.textContent = 'Mismatch · Denied ✕';
+      }
+
+      const maskedPw = '•'.repeat(Math.min(password.length, 12)) + ` (${password.length} chars)`;
+
+      content.innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-1">1. Input Password &amp; User</div>
+          <div class="text-slate-200">User: <span class="text-white font-semibold">${escapeHtml(username)}</span> &nbsp;|&nbsp; Password: <span class="text-amber-300">${escapeHtml(maskedPw)}</span></div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-1">2. Salt Injection (${escapeHtml(saltPos)})</div>
+          <div class="text-cyan-300 break-all">${salt ? escapeHtml(salt) : '<span class="text-slate-500">None (Salting Disabled)</span>'}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+          <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-1">3. Combined String Passed to Hash Function</div>
+          <div class="text-slate-300 break-all">${salt ? (saltPos === 'prefix' ? `<span class="text-cyan-300">${escapeHtml(salt)}</span><span class="text-amber-300">[password]</span>` : `<span class="text-amber-300">[password]</span><span class="text-cyan-300">${escapeHtml(salt)}</span>`) : '<span class="text-amber-300">[password]</span>'}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap justify-between gap-2">
+          <div>
+            <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-1">4. Algorithm Executed</div>
+            <div class="text-emerald-400 font-semibold">${escapeHtml(activeAlgo)}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-1">Execution Time</div>
+            <div class="text-slate-200">${elapsedMs} ms</div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950 border ${status === 'MISMATCH' ? 'border-rose-500/40' : 'border-emerald-500/40'} space-y-2">
+          <div>
+            <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-0.5">5. Computed Hash (${escapeHtml(activeAlgo)})</div>
+            <div class="text-slate-200 break-all text-[11px]">${escapeHtml(computedHash)}</div>
+          </div>
+          ${mode === 'login' ? `
+            <div class="pt-2 border-t border-slate-800">
+              <div class="text-[10px] uppercase text-slate-500 font-sans font-bold mb-0.5">Stored Hash (Registered with ${escapeHtml(algoUsed)})</div>
+              <div class="${status === 'MATCH' ? 'text-emerald-300' : 'text-rose-300'} break-all text-[11px]">${escapeHtml(storedHash)}</div>
+            </div>
+          ` : ''}
+        </div>
+        ${note ? `
+          <div class="p-3 rounded-xl font-sans text-xs ${status === 'MISMATCH' ? 'bg-rose-500/10 border border-rose-500/30 text-rose-200' : 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'}">
+            ${escapeHtml(note)}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const username = document.getElementById('auth-username').value.trim();
+      const password = document.getElementById('auth-password').value;
+
+      if (!username || !password) return;
+
+      if (authMode === 'register') {
+        if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+          showToast(`Username "${username}" already exists.`, 'error');
+          return;
+        }
+        const salt = policy.saltEnabled ? generateRandomHex(policy.saltLength) : '';
+        const { digest, combined, elapsedMs } = await computeHash(
+          password,
+          policy.algorithm,
+          salt,
+          policy.saltPosition,
+          policy.iterations
+        );
+
+        const newUser = {
+          username,
+          algorithm: policy.algorithm,
+          saltEnabled: policy.saltEnabled,
+          saltLength: policy.saltLength,
+          saltPosition: policy.saltPosition,
+          iterations: policy.iterations,
+          salt,
+          passwordHash: digest,
+          createdAt: new Date().toLocaleString(),
+        };
+        users.unshift(newUser);
+        saveUsers();
+
+        renderTrace({
+          mode: 'register',
+          username,
+          password,
+          salt,
+          saltPos: policy.saltPosition,
+          combined,
+          algoUsed: policy.algorithm,
+          activeAlgo: policy.algorithm,
+          storedHash: digest,
+          computedHash: digest,
+          elapsedMs,
+          status: 'REGISTERED',
+          note: `User "${username}" was registered using ${policy.algorithm}${salt ? ` with a ${policy.saltLength}-byte ${policy.saltPosition} salt` : ' without salting'}.`,
+        });
+        showToast(`Registered "${username}" with ${policy.algorithm}`, 'success');
+      } else {
+        const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+        if (!user) {
+          showToast(`User "${username}" not found. Register first.`, 'error');
+          return;
+        }
+        // Always execute the CURRENTLY ACTIVE algorithm set by Admin
+        const { digest, combined, elapsedMs } = await computeHash(
+          password,
+          policy.algorithm,
+          user.salt,
+          policy.saltPosition,
+          policy.iterations
+        );
+
+        const isMatch = digest === user.passwordHash && user.algorithm === policy.algorithm;
+        let note = '';
+        if (user.algorithm !== policy.algorithm) {
+          note = `Algorithm Mismatch: Admin switched the active algorithm to ${policy.algorithm}, but "${user.username}" was originally hashed with ${user.algorithm}. Therefore the computed hash does not match the stored hash.`;
+        } else if (user.saltPosition !== policy.saltPosition && user.salt) {
+          note = `Salt Position Mismatch: Admin changed salt placement to "${policy.saltPosition}", but this user was hashed with "${user.saltPosition}".`;
+        } else if (isMatch) {
+          note = `Verified! Computed ${policy.algorithm} hash matches the stored hash exactly.`;
+        } else {
+          note = `Invalid password: Computed ${policy.algorithm} hash did not match the stored hash.`;
+        }
+
+        renderTrace({
+          mode: 'login',
+          username: user.username,
+          password,
+          salt: user.salt,
+          saltPos: policy.saltPosition,
+          combined,
+          algoUsed: user.algorithm,
+          activeAlgo: policy.algorithm,
+          storedHash: user.passwordHash,
+          computedHash: digest,
+          elapsedMs,
+          status: isMatch ? 'MATCH' : 'MISMATCH',
+          note,
+        });
+        showToast(isMatch ? `Login successful for "${user.username}"` : 'Login failed — see execution trace', isMatch ? 'success' : 'error');
+      }
+    }
+
+    /* =========================================================================
+     * 6. ADMIN PANEL
+     * ========================================================================= */
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('admin-user').value.trim();
+      const p = document.getElementById('admin-pass').value;
+      if (u === 'admin' && p === 'admin123') {
+        isAdminUnlocked = true;
+        document.getElementById('admin-login-gate').classList.add('hidden');
+        document.getElementById('admin-dashboard').classList.remove('hidden');
+        document.getElementById('admin-lock-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+        document.getElementById('admin-lock-dot').title = 'Admin unlocked';
+        syncAdminFormFromPolicy();
+        renderAdminCards();
+        showToast('Admin Panel unlocked', 'success');
+      } else {
+        showToast('Invalid admin credentials (use admin / admin123)', 'error');
+      }
+    }
+
+    function adminLogout() {
+      isAdminUnlocked = false;
+      document.getElementById('admin-dashboard').classList.add('hidden');
+      document.getElementById('admin-login-gate').classList.remove('hidden');
+      document.getElementById('admin-lock-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('admin-lock-dot').title = 'Admin locked';
+      showToast('Admin Panel locked', 'info');
+    }
+
+    function syncAdminFormFromPolicy() {
+      adminSelectedAlgo = policy.algorithm;
+      document.getElementById('admin-salt-enabled').checked = policy.saltEnabled;
+      document.getElementById('admin-salt-length').value = String(policy.saltLength);
+      document.querySelectorAll('input[name="admin-salt-position"]').forEach(r => {
+        r.checked = r.value === policy.saltPosition;
+      });
+      document.getElementById('admin-iterations').value = policy.iterations;
+      document.getElementById('admin-iterations-display').textContent = Number(policy.iterations).toLocaleString();
+    }
+
+    function renderAdminCards() {
+      const container = document.getElementById('admin-algo-cards');
+      container.innerHTML = ALGORITHMS.map(a => {
+        const selected = a.id === adminSelectedAlgo;
+        return `
+          <button type="button" onclick="selectAdminAlgo('${a.id}')" class="text-left p-3.5 rounded-xl border transition cursor-pointer ${
+            selected
+              ? 'bg-emerald-500/15 border-emerald-400 ring-1 ring-emerald-400/50'
+              : 'bg-slate-950/70 border-slate-800 hover:border-slate-600'
+          }">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-mono text-xs font-bold text-white">${a.name}</span>
+              <span class="px-1.5 py-0.5 text-[10px] rounded border ${a.badgeClass}">${a.rating}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug">${a.desc}</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-500">
+              <span>${a.bits}-bit</span>
+              <span>${a.impl}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectAdminAlgo(algoId) {
+      adminSelectedAlgo = algoId;
+      renderAdminCards();
+    }
+
+    function saveAdminSettings() {
+      const saltPosRadio = document.querySelector('input[name="admin-salt-position"]:checked');
+      policy = {
+        algorithm: adminSelectedAlgo,
+        saltEnabled: document.getElementById('admin-salt-enabled').checked,
+        saltLength: Number(document.getElementById('admin-salt-length').value),
+        saltPosition: saltPosRadio ? saltPosRadio.value : 'prefix',
+        iterations: Number(document.getElementById('admin-iterations').value),
+      };
+      localStorage.setItem(STORAGE_KEY_POLICY, JSON.stringify(policy));
+      renderPolicyBannerAndBadges();
+      showToast(`Saved! Active policy is now ${policy.algorithm} (${policy.saltEnabled ? 'Salted' : 'Unsalted'}).`, 'success');
+    }
+
+    /* =========================================================================
+     * 7. HASH & SALT PLAYGROUND
+     * ========================================================================= */
+    function initPlayground() {
+      const sel = document.getElementById('pg-algo');
+      sel.innerHTML = ALGORITHMS.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+      sel.value = policy.algorithm;
+    }
+
+    function generatePlaygroundSalt() {
+      document.getElementById('pg-salt').value = generateRandomHex(policy.saltLength || 16);
+    }
+
+    async function runSinglePlayground() {
+      const text = document.getElementById('pg-input').value;
+      const salt = document.getElementById('pg-salt').value.trim();
+      const algo = document.getElementById('pg-algo').value;
+      const meta = ALGORITHMS.find(a => a.id === algo);
+      const { digest, elapsedMs } = await computeHash(text, algo, salt, policy.saltPosition, policy.iterations);
+
+      const box = document.getElementById('pg-single-result');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-bold text-emerald-400">${algo}</span>
+            <span class="px-2 py-0.5 rounded border text-[10px] ${meta.badgeClass}">${meta.rating}</span>
+            <span class="text-slate-400 font-mono">${meta.bits}-bit</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-slate-400 font-mono">${elapsedMs} ms</span>
+            <button onclick="copyText('${digest}', 'Digest copied!')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer">Copy</button>
+          </div>
+        </div>
+        <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-200 break-all">${digest}</div>
+      `;
+    }
+
+    async function compareAllAlgorithms() {
+      const text = document.getElementById('pg-input').value;
+      const salt = document.getElementById('pg-salt').value.trim();
+      const tbody = document.getElementById('pg-compare-tbody');
+      tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 font-sans">Computing all 7 algorithms...</td></tr>`;
+
+      const rows = [];
+      for (const a of ALGORITHMS) {
+        const { digest, elapsedMs } = await computeHash(text, a.id, salt, policy.saltPosition, policy.iterations);
+        rows.push(`
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3 font-semibold text-white whitespace-nowrap">${a.name}</td>
+            <td class="px-4 py-3 text-slate-300">${a.bits}</td>
+            <td class="px-4 py-3 text-slate-300">${elapsedMs}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded border text-[10px] font-sans ${a.badgeClass}">${a.rating}</span></td>
+            <td class="px-4 py-3">
+              <button onclick="copyText('${digest}', '${a.name} digest copied!')" class="text-left text-cyan-300 hover:text-cyan-200 break-all cursor-pointer" title="Click to copy">
+                ${digest}
+              </button>
+            </td>
+          </tr>
+        `);
+      }
+      tbody.innerHTML = rows.join('');
+    }
+
+    /* =========================================================================
+     * 8. AUDIT & USERS DB
+     * ========================================================================= */
+    function renderAuditTable() {
+      const tbody = document.getElementById('audit-users-tbody');
+      if (users.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+              No registered users yet. Head over to <button onclick="switchTab('auth')" class="text-emerald-400 underline cursor-pointer">User Login / Register</button> to create an account.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = users.map(u => {
+        const shortSalt = u.salt ? `${u.salt.slice(0, 12)}...` : '—';
+        const shortHash = `${u.passwordHash.slice(0, 20)}...`;
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3 font-semibold text-white">${escapeHtml(u.username)}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[11px]">${escapeHtml(u.algorithm)}</span></td>
+            <td class="px-4 py-3 text-slate-300 font-mono text-[11px]">${u.saltEnabled ? `${u.saltLength}B · ${u.saltPosition}` : 'Disabled'}</td>
+            <td class="px-4 py-3 font-mono text-cyan-300">
+              ${u.salt ? `<button onclick="copyText('${u.salt}', 'Salt copied!')" class="hover:underline cursor-pointer" title="Click to copy full salt">${shortSalt}</button>` : '<span class="text-slate-500">None</span>'}
+            </td>
+            <td class="px-4 py-3 font-mono text-slate-200">
+              <button onclick="copyText('${u.passwordHash}', 'Stored hash copied!')" class="hover:text-emerald-300 hover:underline cursor-pointer" title="Click to copy full hash">${shortHash}</button>
+            </td>
+            <td class="px-4 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(u.createdAt)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function clearDemoData() {
+      users = [];
+      saveUsers();
+      renderAuditTable();
+      showToast('All demo users cleared from localStorage.', 'info');
+    }
+
+    /* =========================================================================
+     * INITIALIZE APP
+     * ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderPolicyBannerAndBadges();
+      updateUsersBadge();
+      initPlayground();
+    });
+  </script>
+</body>
+</html>
